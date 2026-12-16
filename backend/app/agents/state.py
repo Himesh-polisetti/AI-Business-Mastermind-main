@@ -17,3 +17,6 @@ class BusinessState(TypedDict, total=False):
     retry_agents: list[str]
     failed_agents: list[str]
     verified: bool
+    route: str
+    decision: dict
+    resolved_request: str

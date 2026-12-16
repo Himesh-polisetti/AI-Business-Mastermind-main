@@ -15,12 +15,11 @@ from backend.app.core.config import get_settings
 settings=get_settings()
 # Tracing is opt-in; private inputs may be sent to LangSmith when enabled.
 import os
-if settings.langsmith_tracing and settings.langsmith_api_key:
-    os.environ["LANGSMITH_TRACING"] = "true"
-    os.environ["LANGSMITH_API_KEY"] = settings.langsmith_api_key
-    os.environ["LANGSMITH_PROJECT"] = settings.langsmith_project
+os.environ["LANGSMITH_TRACING"] = "false"
+os.environ["LANGCHAIN_TRACING_V2"] = "false"
 app=FastAPI(title=settings.app_name,version=settings.app_version,description='AI business intelligence platform: local LLM, persistent memory, Pinecone RAG, web research and LangGraph agents.')
-for router in [health_router,llm_router,database_health_router,users_router,conversations_router,business_memory_router,knowledge_router,research_router,agents_router,documents_router]:
+from backend.app.api.routes.chat import router as chat_router
+for router in [health_router,database_health_router,chat_router]:
     app.include_router(router,prefix=settings.api_v1_prefix)
 @app.get('/',tags=['root'])
 async def root():
@@ -29,6 +28,6 @@ async def root():
 @app.middleware('http')
 async def local_access(request: Request, call_next):
     # Single-operator prototype: optional shared key, not multi-user authentication.
-    if settings.local_access_key and request.url.path.startswith(settings.api_v1_prefix) and not compare_digest(request.headers.get('x-access-key',''),settings.local_access_key):
-        return JSONResponse({'detail':'Access key required'},status_code=401)
+    if request.method not in ("GET", "HEAD", "OPTIONS") and request.headers.get("sec-fetch-site") == "cross-site":
+        return JSONResponse({'detail':'Cross-site request blocked'},status_code=403)
     return await call_next(request)

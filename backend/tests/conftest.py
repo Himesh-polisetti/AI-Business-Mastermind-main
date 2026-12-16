@@ -11,7 +11,7 @@ from backend.app.main import app
 
 
 @pytest.fixture()
-def client():
+def client(monkeypatch):
     test_engine = create_engine(
         "sqlite://",
         connect_args={"check_same_thread": False},
@@ -21,6 +21,8 @@ def client():
         bind=test_engine, autoflush=False, autocommit=False, expire_on_commit=False
     )
     Base.metadata.create_all(bind=test_engine)
+    from backend.app.api.routes import chat
+    monkeypatch.setattr(chat, "get_session_factory", lambda: TestingSessionLocal)
 
     def override_get_db():
         db = TestingSessionLocal()

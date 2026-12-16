@@ -84,3 +84,15 @@ class UserBusinessMemory(Base):
     )
 
     user: Mapped[User] = relationship(back_populates="memories")
+
+class ChatCredential(Base):
+    __tablename__='chat_credentials'
+    user_id: Mapped[str]=mapped_column(String(36),ForeignKey('users.user_id',ondelete='CASCADE'),primary_key=True)
+    salt: Mapped[str]=mapped_column(String(32))
+    password_hash: Mapped[str]=mapped_column(String(128))
+
+class ChatSession(Base):
+    __tablename__='chat_sessions'
+    token_hash: Mapped[str]=mapped_column(String(64),primary_key=True)
+    user_id: Mapped[str]=mapped_column(String(36),ForeignKey('users.user_id',ondelete='CASCADE'))
+    expires_at: Mapped[datetime]=mapped_column(DateTime(timezone=True))

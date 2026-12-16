@@ -10,8 +10,8 @@ def test_rag_chunker_preserves_content():
 
 def test_main_includes_new_routes():
     from backend.app.main import app
-    paths={route.path for route in app.routes}
-    assert '/api/v1/llm/chat' in paths
-    assert '/api/v1/knowledge/search' in paths
-    assert '/api/v1/research/search' in paths
-    assert '/api/v1/agents/analyze' in paths
+    paths=set(app.openapi()['paths'])
+    assert '/api/v1/chat/ask' in paths
+    assert '/api/v1/chat/signup' in paths
+    assert '/api/v1/chat/history' in paths
+    assert '/api/v1/agents/analyze' not in paths

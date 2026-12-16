@@ -75,6 +75,7 @@ class RAGService:
         for match in result.matches:
             payload = match.metadata or {}
             extra = json.loads(payload.get("extra_json", "{}"))
+            if match.score < 0.30 or not payload.get("text"): continue
             hits.append({"text": payload.get("text", ""), "source": payload.get("source", "unknown"),
                          "score": match.score, "metadata": {**extra, "chunk_index": payload.get("chunk_index")}})
         return hits
