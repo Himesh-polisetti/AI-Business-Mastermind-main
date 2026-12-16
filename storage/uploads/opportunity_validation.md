@@ -1,0 +1,2 @@
+# Opportunity discovery and validation
+Start with user skills, capital, available time, location and assets. Generate several candidate models, including low-fixed-cost options. Compare demand evidence, competition, supply reliability, startup cost, working capital, regulatory burden and operational risk. Treat unknowns as unknown, not zero. Use small experiments: customer interviews, supplier quotations, competitor observation and paid pilot orders. Do not infer profitability from market size alone. Separate a promising hypothesis from a validated opportunity.
