@@ -21,4 +21,4 @@ def test_health_endpoint_returns_ok_status() -> None:
     body = response.json()
     assert body["status"] == "ok"
     assert body["service"] == "AI Business Mastermind"
-    assert body["version"] == "0.3.0"
+    assert body["version"] == "0.8.0"

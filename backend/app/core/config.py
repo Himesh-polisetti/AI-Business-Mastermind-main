@@ -3,7 +3,7 @@ from pydantic_settings import BaseSettings, SettingsConfigDict
 
 class Settings(BaseSettings):
     app_name: str = "AI Business Mastermind"
-    app_version: str = "0.6.0"
+    app_version: str = "0.8.0"
     app_env: str = "development"
     api_v1_prefix: str = "/api/v1"
     mysql_host: str = "127.0.0.1"
@@ -22,9 +22,9 @@ class Settings(BaseSettings):
     ollama_num_predict: int = 768
     ollama_keep_alive: str = "30s"
     llm_history_limit: int = 12
-    qdrant_url: str = "http://127.0.0.1:6333"
-    qdrant_api_key: str | None = None
-    qdrant_collection: str = "business_knowledge"
+    pinecone_api_key: str | None = None
+    pinecone_index: str = "business-knowledge"
+    pinecone_namespace: str = "shared-business-knowledge"
     rag_chunk_size: int = 1000
     rag_chunk_overlap: int = 180
     rag_top_k: int = 5
@@ -34,7 +34,9 @@ class Settings(BaseSettings):
     langsmith_tracing: bool = False
     langsmith_api_key: str | None = None
     langsmith_project: str = "ai-business-mastermind"
-    agent_max_replans: int = 1
+    knowledge_admin_key: str = ""
+    local_access_key: str = ""
+    agent_max_replans: int = 2
     model_config = SettingsConfigDict(env_file=".env", env_file_encoding="utf-8", case_sensitive=False, extra="ignore")
 
 @lru_cache

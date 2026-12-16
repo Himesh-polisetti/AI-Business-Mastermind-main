@@ -4,7 +4,7 @@
 FastAPI routes
   ├─ MySQL repositories: users / conversations / messages / business memory
   ├─ Ollama service: chat generation + primary/secondary fallback + embeddings
-  ├─ RAG service: file extraction -> overlapping chunks -> embeddings -> Qdrant -> retrieval
+  ├─ RAG service: file extraction -> overlapping chunks -> embeddings -> Pinecone -> retrieval
   ├─ Research service: Tavily search -> result URLs/snippets -> Trafilatura extraction
   └─ LangGraph workflow: supervisor -> planner -> parallel specialist agents -> synthesis -> critic
 ```

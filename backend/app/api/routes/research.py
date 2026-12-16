@@ -13,6 +13,4 @@ async def web_search(payload: SearchPayload):
     except Exception as exc: raise HTTPException(503,str(exc)) from exc
 @router.post('/extract')
 async def extract_page(payload: ExtractPayload):
-    if urlparse(str(payload.url)).scheme not in {'http','https'}: raise HTTPException(400,'Only HTTP(S) URLs are allowed.')
-    try: return await ResearchService().extract(str(payload.url))
-    except Exception as exc: raise HTTPException(502,f'Could not extract source: {exc}') from exc
+    raise HTTPException(403, 'Direct URL extraction disabled for network safety; use web search instead.')

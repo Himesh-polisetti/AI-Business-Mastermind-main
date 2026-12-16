@@ -1,18 +1,25 @@
 from pathlib import Path
-from uuid import uuid4
+import asyncio
+import hashlib
+import json
 from pypdf import PdfReader
-from qdrant_client import QdrantClient, models
+from pinecone import Pinecone
 from backend.app.core.config import get_settings
 from backend.app.services.llm import OllamaService
 
 class RAGService:
     def __init__(self):
-        self.settings=get_settings(); self.client=QdrantClient(url=self.settings.qdrant_url, api_key=self.settings.qdrant_api_key or None)
-        self.collection=self.settings.qdrant_collection
+        self.settings = get_settings()
+        self.collection = self.settings.pinecone_index
 
-    def _ensure_collection(self, dimension: int):
-        if not self.client.collection_exists(self.collection):
-            self.client.create_collection(collection_name=self.collection, vectors_config=models.VectorParams(size=dimension,distance=models.Distance.COSINE))
+    def _index(self, dimension: int):
+        if not self.settings.pinecone_api_key:
+            raise ValueError("Set PINECONE_API_KEY in .env.")
+        client = Pinecone(api_key=self.settings.pinecone_api_key)
+        info = client.describe_index(self.collection)
+        if info.dimension != dimension or info.metric != "cosine":
+            raise ValueError(f"Pinecone index must use cosine and dimension {dimension}.")
+        return client.Index(host=info.host)
 
     @staticmethod
     def read_file(path: Path) -> str:
@@ -40,16 +47,34 @@ class RAGService:
     async def ingest_text(self, text: str, *, source: str, metadata: dict | None=None) -> dict:
         chunks=self.split_text(text)
         if not chunks: raise ValueError('The document contains no extractable text.')
-        vectors=await OllamaService().embed(chunks); self._ensure_collection(len(vectors[0]))
-        points=[]
-        for chunk,vector,index in zip(chunks,vectors,range(len(chunks))):
-            payload={"text":chunk,"source":source,"chunk_index":index,**(metadata or {})}
-            points.append(models.PointStruct(id=str(uuid4()),vector=vector,payload=payload))
-        self.client.upsert(collection_name=self.collection,points=points,wait=True)
-        return {"source":source,"chunks_ingested":len(points),"collection":self.collection}
+        vectors = await OllamaService().embed(chunks)
+        if len(vectors) != len(chunks):
+            raise ValueError("Embedding count mismatch.")
+        index = await asyncio.to_thread(self._index, len(vectors[0]))
+        records = []
+        for i, (chunk, vector) in enumerate(zip(chunks, vectors)):
+            if len(vector) != len(vectors[0]):
+                raise ValueError("Inconsistent embedding dimensions.")
+            key = hashlib.sha256(f"{source}\0{i}\0{chunk}".encode()).hexdigest()
+            records.append({"id": key, "values": vector, "metadata": {
+                "text": chunk, "source": source, "chunk_index": i,
+                "extra_json": json.dumps(metadata or {}, ensure_ascii=False)}})
+        for start in range(0, len(records), 50):
+            await asyncio.to_thread(index.upsert, vectors=records[start:start+50],
+                                    namespace=self.settings.pinecone_namespace)
+        return {"source": source, "chunks_ingested": len(records), "collection": self.collection}
 
-    async def search(self, query: str, limit: int | None=None) -> list[dict]:
-        vector=(await OllamaService().embed([query]))[0]
-        if not self.client.collection_exists(self.collection): return []
-        hits=self.client.query_points(collection_name=self.collection,query=vector,limit=limit or self.settings.rag_top_k,with_payload=True).points
-        return [{"text":h.payload.get("text",""),"source":h.payload.get("source","unknown"),"score":h.score,"metadata":{k:v for k,v in h.payload.items() if k not in {"text","source"}}} for h in hits]
+    async def search(self, query: str, limit: int | None = None) -> list[dict]:
+        vector = (await OllamaService().embed([query]))[0]
+        index = await asyncio.to_thread(self._index, len(vector))
+        result = await asyncio.to_thread(index.query, vector=vector,
+                                         top_k=limit or self.settings.rag_top_k,
+                                         include_metadata=True,
+                                         namespace=self.settings.pinecone_namespace)
+        hits = []
+        for match in result.matches:
+            payload = match.metadata or {}
+            extra = json.loads(payload.get("extra_json", "{}"))
+            hits.append({"text": payload.get("text", ""), "source": payload.get("source", "unknown"),
+                         "score": match.score, "metadata": {**extra, "chunk_index": payload.get("chunk_index")}})
+        return hits
